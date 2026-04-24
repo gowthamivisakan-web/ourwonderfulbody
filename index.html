@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Virtual Body Lab</title>
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f0f8ff;
+            color: #333;
+            overflow: hidden;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        h1, h2 {
+            text-align: center;
+            color: #2c3e50;
+            margin-top: 0;
+        }
+
+        .screen {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            position: absolute;
+            top: 0;
+            left: 0;
+            background-color: #f0f8ff;
+            z-index: 1;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        #dashboard {
+            padding: 40px 20px;
+            box-sizing: border-box;
+            overflow-y: auto;
+            z-index: 2;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 25px;
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 20px 0;
+        }
+
+        .card {
+            background: white;
+            border-radius: 15px;
+            padding: 30px 20px;
+            text-align: center;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.08);
+            transition: transform 0.2s, box-shadow 0.2s;
+            font-size: 1.3rem;
+            font-weight: bold;
+            border: 2px solid transparent;
+        }
+
+        .card:hover {
+            transform: translateY(-8px);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.15);
+            border-color: #3498db;
+        }
+
+        .card .icon {
+            font-size: 4rem;
+            margin-bottom: 15px;
+        }
+
+        #lab {
+            flex-direction: row;
+        }
+
+        #canvas-container {
+            flex: 1;
+            position: relative;
+            background: #87ceeb;
+        }
+
+        #ui-panel {
+            width: 320px;
+            background: white;
+            box-shadow: -2px 0 15px rgba(0,0,0,0.1);
+            padding: 25px;
+            display: flex;
+            flex-direction: column;
+            box-sizing: border-box;
+            z-index: 10;
+        }
+
+        #instruction-text {
+            font-size: 1.1rem;
+            color: #34495e;
+            background: #e8f4f8;
+            padding: 15px;
+            border-radius: 8px;
+            border-left: 4px solid #3498db;
+            margin-bottom: 20px;
+            min-height: 60px;
+        }
+
+        .buttons {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin-top: auto;
+        }
+
+        button {
+            padding: 12px 15px;
+            border: none;
+            border-radius: 8px;
+            background: #3498db;
+            color: white;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+
+        button:hover:not(:disabled) {
+            background: #2980b9;
+        }
+
+        button:active:not(:disabled) {
+            transform: scale(0.98);
+        }
+
+        button:disabled {
+            background: #bdc3c7;
+            cursor: not-allowed;
+            opacity: 0.7;
+        }
+
+        #btn-hint {
+            background: #f39c12;
+        }
+        #btn-hint:hover { background: #d68910; }
+
+        #btn-exit {
+            background: #e74c3c;
+        }
+        #btn-exit:hover { background: #c0392b; }
+
+        #log-container {
+            flex: 1;
+            overflow-y: auto;
+            margin-top: 10px;
+            margin-bottom: 20px;
+            border-top: 2px solid #f0f0f0;
+            padding-top: 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .log-item {
+            font-size: 0.95rem;
+            padding: 8px 12px;
+            background: #f8f9fa;
+            border-radius: 6px;
+            border-left: 3px solid #2ecc71;
+            animation: fadeIn 0.3s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(5px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Toast */
+        .toast {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 15px 30px;
+            border-radius: 30px;
+            color: white;
+            font-size: 1.1rem;
+            font-weight: bold;
+            z-index: 1000;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        }
+        .toast.visible {
+            opacity: 1;
+        }
+        .toast.success { background: #2ecc71; }
+        .toast.error { background: #e74c3c; }
+
+        /* Overlay */
+        .overlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(255,255,255,0.95);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 2000;
+            text-align: center;
+            padding: 20px;
+            backdrop-filter: blur(5px);
+        }
+        .overlay h2 {
+            font-size: 3.5rem;
+            color: #27ae60;
+            margin-bottom: 20px;
+        }
+        .overlay p {
+            font-size: 1.8rem;
+            color: #2c3e50;
+            margin-bottom: 40px;
+            max-width: 600px;
+            line-height: 1.5;
+        }
+
+        #btn-return {
+            font-size: 1.2rem;
+            padding: 15px 30px;
+            background: #27ae60;
+        }
+        #btn-return:hover {
+            background: #219653;
+        }
+
+        @media (max-width: 768px) {
+            #lab {
+                flex-direction: column;
+            }
+            #ui-panel {
+                width: 100%;
+                height: 45vh;
+                order: 2;
+                box-shadow: 0 -2px 10px rgba(0,0,0,0.1);
+            }
+            #canvas-container {
+                height: 55vh;
+                flex: none;
+            }
+            .grid {
+                grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            }
+            .card .icon {
+                font-size: 3rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="dashboard" class="screen">
+        <h1>Virtual Body Lab 🔬</h1>
+        <p style="text-align: center; font-size: 1.3rem; color: #7f8c8d; margin-bottom: 30px;">Select a body part to begin your experiment!</p>
+        <div class="grid" id="card-grid"></div>
+    </div>
+
+    <div id="lab" class="screen hidden">
+        <div id="canvas-container"></div>
+        <div id="ui-panel">
+            <h2 id="experiment-title">Experiment</h2>
+            <div id="instruction-text"></div>
+            <div id="log-container"></div>
+            <div class="buttons">
+                <button id="btn-next" disabled>Next Step</button>
+                <button id="btn-hint">Hint</button>
+                <button id="btn-exit">Exit Experiment</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast" class="toast"></div>
+
+    <div id="result-overlay" class="overlay hidden">
+        <h2 id="result-title">Great Job! 🎉</h2>
+        <p id="result-desc"></p>
+        <button id="btn-return">Return to Dashboard</button>
+    </div>
+
+    <!-- Three.js + OrbitControls -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+    <script>
+        const experiments = {
+            heart: {
+                id: 'heart', title: 'The Heart',
+                hints: ['Look for the red, pulsing shape!', 'It goes thump-thump!'],
+                finalConcept: 'The heart pumps blood to all parts of our body.',
+                steps: [
+                    { text: 'Find and click the heart on the shelf.', action: 'click_target', message: 'Found the Heart!' },
+                    { text: 'Watch the heartbeat! Click Next Step to continue.', action: 'observe', allowNext: true },
+                    { text: 'What does the heart do? Click it to learn.', action: 'click_target', message: 'The heart pumps blood!' }
+                ]
+            },
+            lungs: {
+                id: 'lungs', title: 'The Lungs',
+                hints: ['Look for the two pink shapes expanding and shrinking.', 'They help you breathe!'],
+                finalConcept: 'Our lungs help us breathe in air.',
+                steps: [
+                    { text: 'Find and click the lungs.', action: 'click_target', message: 'Found the Lungs!' },
+                    { text: 'See how they expand when we breathe in? Click Next Step.', action: 'observe', allowNext: true },
+                    { text: 'Click the lungs once more to finish.', action: 'click_target', message: 'Lungs help us breathe!' }
+                ]
+            },
+            brain: {
+                id: 'brain', title: 'The Brain',
+                hints: ['Look for the glowing pink knot.', 'It is the boss of your body!'],
+                finalConcept: 'The brain helps us think and controls our body.',
+                steps: [
+                    { text: 'Find and click the brain.', action: 'click_target', message: 'Found the Brain!' },
+                    { text: 'The brain is always working. Click Next Step.', action: 'observe', allowNext: true },
+                    { text: 'Click the brain again.', action: 'click_target', message: 'Brain controls everything!' }
+                ]
+            },
+            stomach: {
+                id: 'stomach', title: 'The Stomach',
+                hints: ['Look for the spinning orange shape.', 'It holds your food!'],
+                finalConcept: 'The stomach digests the food we eat.',
+                steps: [
+                    { text: 'Find and click the stomach.', action: 'click_target', message: 'Found the Stomach!' },
+                    { text: 'It mixes our food. Click Next Step.', action: 'observe', allowNext: true },
+                    { text: 'Click the stomach again.', action: 'click_target', message: 'Stomach digests food!' }
+                ]
+            },
+            eyes: {
+                id: 'eyes', title: 'The Eyes',
+                hints: ['Look for the two blinking white spheres.', 'They help you see!'],
+                finalConcept: 'Our eyes help us see the beautiful world.',
+                steps: [
+                    { text: 'Find and click the eyes.', action: 'click_target', message: 'Found the Eyes!' },
+                    { text: 'Watch them blink. Click Next Step.', action: 'observe', allowNext: true },
+                    { text: 'Click the eyes again.', action: 'click_target', message: 'Eyes help us see!' }
+                ]
+            },
+            ears: {
+                id: 'ears', title: 'The Ears',
+                hints: ['Look for the two peach rings.', 'They help you hear!'],
+                finalConcept: 'Our ears help us hear sounds and music.',
+                steps: [
+                    { text: 'Find and click the ears.', action: 'click_target', message: 'Found the Ears!' },
+                    { text: 'We have two ears. Click Next Step.', action: 'observe', allowNext: true },
+                    { text: 'Click the ears again.', action: 'click_target', message: 'Ears help us hear!' }
+                ]
+            },
+            nose: {
+                id: 'nose', title: 'The Nose',
+                hints: ['Look for the pointy orange cone.', 'It helps you smell!'],
+                finalConcept: 'Our nose helps us smell things like flowers or food.',
+                steps: [
+                    { text: 'Find and click the nose.', action: 'click_target', message: 'Found the Nose!' },
+                    { text: 'It breathes air in and smells. Click Next Step.', action: 'observe', allowNext: true },
+                    { text: 'Click the nose again.', action: 'click_target', message: 'Nose helps us smell!' }
+                ]
+            },
+            tongue: {
+                id: 'tongue', title: 'The Tongue',
+                hints: ['Look for the flat red shape.', 'It helps you taste!'],
+                finalConcept: 'Our tongue helps us taste sweet, sour, and salty food.',
+                steps: [
+                    { text: 'Find and click the tongue.', action: 'click_target', message: 'Found the Tongue!' },
+                    { text: 'It moves when we talk and eat. Click Next Step.', action: 'observe', allowNext: true },
+                    { text: 'Click the tongue again.', action: 'click_target', message: 'Tongue helps us taste!' }
+                ]
+            },
+            skin: {
+                id: 'skin', title: 'The Skin',
+                hints: ['Look for the flat peach box.', 'It covers your whole body!'],
+                finalConcept: 'The skin protects our body and helps us feel things.',
+                steps: [
+                    { text: 'Find and click the skin.', action: 'click_target', message: 'Found the Skin!' },
+                    { text: 'It is the largest organ! Click Next Step.', action: 'observe', allowNext: true },
+                    { text: 'Click the skin again.', action: 'click_target', message: 'Skin protects us!' }
+                ]
+            }
+        };
+
+        let scene, camera, renderer, controls, raycaster, mouse, reqId;
+        let objectsMap = {};
+        const clock = new THREE.Clock();
+
+        let currentExperiment = null;
+        let currentStepIdx = 0;
+        let hoveredId = null;
+        let toastTimeout;
+
+        function initDashboard() {
+            const grid = document.getElementById('card-grid');
+            const parts = [
+                { id: 'eyes', icon: '👀', name: 'Eyes' },
+                { id: 'ears', icon: '👂', name: 'Ears' },
+                { id: 'nose', icon: '👃', name: 'Nose' },
+                { id: 'tongue', icon: '👅', name: 'Tongue' },
+                { id: 'skin', icon: '✋', name: 'Skin' },
+                { id: 'heart', icon: '❤️', name: 'Heart' },
+                { id: 'lungs', icon: '🫁', name: 'Lungs' },
+                { id: 'brain', icon: '🧠', name: 'Brain' },
+                { id: 'stomach', icon: '🍽️', name: 'Stomach' }
+            ];
+            
+            parts.forEach(part => {
+                const card = document.createElement('div');
+                card.className = 'card';
+                card.innerHTML = `<div class="icon">${part.icon}</div><div>${part.name}</div>`;
+                card.addEventListener('click', () => {
+                    initScene();
+                    startExperiment(part.id);
+                });
+                grid.appendChild(card);
+            });
+        }
+
+        function initScene() {
+            const container = document.getElementById('canvas-container');
+            container.innerHTML = '';
+            objectsMap = {};
+            
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x87ceeb);
+            
+            camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 100);
+            camera.position.set(0, 4, 8);
+            
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            container.appendChild(renderer.domElement);
+            
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.maxPolarAngle = Math.PI / 2 - 0.05;
+            controls.minDistance = 2;
+            controls.maxDistance = 15;
+            
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
+            scene.add(ambientLight);
+            
+            const dirLight = new THREE.DirectionalLight(0xffffff, 0.6);
+            dirLight.position.set(5, 10, 5);
+            scene.add(dirLight);
+            
+            raycaster = new THREE.Raycaster();
+            mouse = new THREE.Vector2();
+            
+            createShelf();
+            createBodyParts();
+            
+            renderer.domElement.addEventListener('click', onClick);
+            renderer.domElement.addEventListener('pointermove', onPointerMove);
+            window.addEventListener('resize', onWindowResize);
+            
+            clock.start();
+            animate();
+        }
+
+        function createShelf() {
+            const shelfGeo = new THREE.BoxGeometry(10, 0.4, 6);
+            const shelfMat = new THREE.MeshLambertMaterial({ color: 0x8B4513 });
+            const shelf = new THREE.Mesh(shelfGeo, shelfMat);
+            shelf.position.set(0, -0.6, 0);
+            scene.add(shelf);
+        }
+
+        function createBodyParts() {
+            // Heart
+            const heartGeo = new THREE.DodecahedronGeometry(0.5, 1);
+            const heartMat = new THREE.MeshStandardMaterial({ color: 0xe74c3c, roughness: 0.4 });
+            const heart = new THREE.Mesh(heartGeo, heartMat);
+            heart.position.set(-3, 0, -1.5);
+            heart.userData = { id: 'heart' };
+            
+            // Lungs
+            const lungsGrp = new THREE.Group();
+            const lungGeo = new THREE.SphereGeometry(0.4, 16, 16);
+            lungGeo.scale(1, 1.2, 0.8);
+            const lungMat = new THREE.MeshStandardMaterial({ color: 0xff66b2 });
+            const lung1 = new THREE.Mesh(lungGeo, lungMat.clone()); lung1.position.set(-0.4, 0, 0);
+            const lung2 = new THREE.Mesh(lungGeo, lungMat.clone()); lung2.position.set(0.4, 0, 0);
+            lungsGrp.add(lung1, lung2);
+            lungsGrp.position.set(0, 0, -1.5);
+            lungsGrp.userData = { id: 'lungs' };
+            
+            // Brain
+            const brainGeo = new THREE.TorusKnotGeometry(0.3, 0.1, 64, 8);
+            const brainMat = new THREE.MeshStandardMaterial({ color: 0xffb6c1, emissive: 0x330011 });
+            const brain = new THREE.Mesh(brainGeo, brainMat);
+            brain.position.set(3, 0, -1.5);
+            brain.userData = { id: 'brain' };
+            
+            // Stomach
+            const stomachGeo = new THREE.SphereGeometry(0.4, 16, 16);
+            const stomachMat = new THREE.MeshStandardMaterial({ color: 0xffa500 });
+            const stomach = new THREE.Mesh(stomachGeo, stomachMat);
+            stomach.scale.set(1.5, 0.8, 0.8);
+            stomach.rotation.z = Math.PI / 6;
+            stomach.position.set(-3, 0, 0);
+            stomach.userData = { id: 'stomach' };
+
+            // Eyes
+            const eyesGrp = new THREE.Group();
+            const eyeGeo = new THREE.SphereGeometry(0.3, 16, 16);
+            const eyeMat = new THREE.MeshStandardMaterial({ color: 0xffffff });
+            const pupilGeo = new THREE.SphereGeometry(0.12, 16, 16);
+            const pupilMat = new THREE.MeshBasicMaterial({ color: 0x000000 });
+            
+            const eye1 = new THREE.Mesh(eyeGeo, eyeMat.clone());
+            const p1 = new THREE.Mesh(pupilGeo, pupilMat.clone()); p1.position.z = 0.22; eye1.add(p1);
+            eye1.position.set(-0.4, 0, 0);
+            
+            const eye2 = new THREE.Mesh(eyeGeo, eyeMat.clone());
+            const p2 = new THREE.Mesh(pupilGeo, pupilMat.clone()); p2.position.z = 0.22; eye2.add(p2);
+            eye2.position.set(0.4, 0, 0);
+            
+            eyesGrp.add(eye1, eye2);
+            eyesGrp.position.set(0, 0, 0);
+            eyesGrp.userData = { id: 'eyes' };
+
+            // Ears
+            const earsGrp = new THREE.Group();
+            const earGeo = new THREE.TorusGeometry(0.3, 0.1, 16, 32, Math.PI);
+            const earMat = new THREE.MeshStandardMaterial({ color: 0xffdab9 });
+            const ear1 = new THREE.Mesh(earGeo, earMat.clone()); ear1.position.set(-0.5, 0, 0); ear1.rotation.y = -Math.PI/2;
+            const ear2 = new THREE.Mesh(earGeo, earMat.clone()); ear2.position.set(0.5, 0, 0); ear2.rotation.y = Math.PI/2;
+            earsGrp.add(ear1, ear2);
+            earsGrp.position.set(3, 0, 0);
+            earsGrp.userData = { id: 'ears' };
+
+            // Nose
+            const noseGeo = new THREE.ConeGeometry(0.3, 0.8, 16);
+            const noseMat = new THREE.MeshStandardMaterial({ color: 0xffaa88 });
+            const nose = new THREE.Mesh(noseGeo, noseMat);
+            nose.position.set(-3, 0, 1.5);
+            nose.userData = { id: 'nose' };
+
+            // Tongue
+            const tongueGeo = new THREE.SphereGeometry(0.4, 16, 16);
+            const tongueMat = new THREE.MeshStandardMaterial({ color: 0xff6666 });
+            const tongue = new THREE.Mesh(tongueGeo, tongueMat);
+            tongue.scale.set(1, 0.2, 1.5);
+            tongue.position.set(0, 0, 1.5);
+            tongue.userData = { id: 'tongue' };
+
+            // Skin
+            const skinGeo = new THREE.BoxGeometry(1.2, 1.2, 0.1);
+            const skinMat = new THREE.MeshStandardMaterial({ color: 0xf5deb3 });
+            const skin = new THREE.Mesh(skinGeo, skinMat);
+            skin.rotation.x = -Math.PI / 4;
+            skin.position.set(3, 0, 1.5);
+            skin.userData = { id: 'skin' };
+
+            const partsArray = [heart, lungsGrp, brain, stomach, eyesGrp, earsGrp, nose, tongue, skin];
+            
+            partsArray.forEach(p => {
+                p.traverse((child) => {
+                    if(child.isMesh) {
+                        child.userData.id = p.userData.id;
+                        child.material = child.material.clone();
+                        child.userData.originalEmissive = child.material.emissive ? child.material.emissive.getHex() : 0x000000;
+                    }
+                });
+                scene.add(p);
+                objectsMap[p.userData.id] = p;
+            });
+        }
+
+        function startExperiment(id) {
+            currentExperiment = experiments[id];
+            currentStepIdx = 0;
+            
+            document.getElementById('dashboard').classList.add('hidden');
+            document.getElementById('lab').classList.remove('hidden');
+            
+            document.getElementById('experiment-title').innerText = currentExperiment.title;
+            document.getElementById('log-container').innerHTML = '';
+            
+            updateUI();
+        }
+
+        function updateUI() {
+            const step = currentExperiment.steps[currentStepIdx];
+            document.getElementById('instruction-text').innerHTML = `<strong>Step ${currentStepIdx + 1}:</strong><br>${step.text}`;
+            document.getElementById('btn-next').disabled = !step.allowNext;
+        }
+
+        function onClick(event) {
+            if (!currentExperiment) return;
+
+            const rect = renderer.domElement.getBoundingClientRect();
+            mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+            mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObjects(scene.children, true);
+
+            if (intersects.length > 0 && intersects[0].object.userData.id) {
+                handleObjectClick(intersects[0].object.userData.id);
+            }
+        }
+
+        function handleObjectClick(id) {
+            const step = currentExperiment.steps[currentStepIdx];
+            
+            if (step.action === 'click_target') {
+                if (id === currentExperiment.id) {
+                    showToast('Good job!', 'success');
+                    logObservation(step.message || `Found the ${currentExperiment.title}!`);
+                    nextStep();
+                } else {
+                    showToast('Try again! That is the ' + id + '.', 'error');
+                }
+            } else if (step.action === 'observe') {
+                if (id === currentExperiment.id) {
+                    showToast('Observe the animation, then click Next Step!', 'success');
+                }
+            }
+        }
+
+        function onPointerMove(event) {
+            if (!renderer) return;
+            const rect = renderer.domElement.getBoundingClientRect();
+            mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+            mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+            
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObjects(scene.children, true);
+            
+            let hitId = null;
+            if (intersects.length > 0 && intersects[0].object.userData.id) {
+                hitId = intersects[0].object.userData.id;
+            }
+
+            if (hitId !== hoveredId) {
+                if (hoveredId && objectsMap[hoveredId]) {
+                    objectsMap[hoveredId].traverse(child => {
+                        if(child.isMesh && child.material && child.material.emissive) {
+                            child.material.emissive.setHex(child.userData.originalEmissive);
+                        }
+                    });
+                }
+                hoveredId = hitId;
+                if (hoveredId && objectsMap[hoveredId]) {
+                    renderer.domElement.style.cursor = 'pointer';
+                    objectsMap[hoveredId].traverse(child => {
+                        if(child.isMesh && child.material && child.material.emissive) {
+                            child.material.emissive.setHex(0x555555);
+                        }
+                    });
+                } else {
+                    renderer.domElement.style.cursor = 'default';
+                }
+            }
+        }
+
+        function nextStep() {
+            currentStepIdx++;
+            if (currentStepIdx >= currentExperiment.steps.length) {
+                setTimeout(endExperiment, 1500);
+            } else {
+                updateUI();
+            }
+        }
+
+        function endExperiment() {
+            document.getElementById('result-title').innerText = "Great Job! 🎉";
+            document.getElementById('result-desc').innerText = currentExperiment.finalConcept;
+            document.getElementById('result-overlay').classList.remove('hidden');
+        }
+
+        function exitToDashboard() {
+            document.getElementById('result-overlay').classList.add('hidden');
+            document.getElementById('lab').classList.add('hidden');
+            document.getElementById('dashboard').classList.remove('hidden');
+            cleanup();
+        }
+
+        function cleanup() {
+            if (!renderer) return;
+            cancelAnimationFrame(reqId);
+            
+            renderer.domElement.removeEventListener('click', onClick);
+            renderer.domElement.removeEventListener('pointermove', onPointerMove);
+            window.removeEventListener('resize', onWindowResize);
+            
+            scene.traverse(object => {
+                if (!object.isMesh) return;
+                object.geometry.dispose();
+                if (object.material.isMaterial) {
+                    cleanMaterial(object.material);
+                } else {
+                    for (const material of object.material) cleanMaterial(material);
+                }
+            });
+            
+            renderer.dispose();
+            document.getElementById('canvas-container').innerHTML = '';
+            
+            scene = null; camera = null; renderer = null; controls = null;
+            currentExperiment = null; hoveredId = null;
+        }
+
+        function cleanMaterial(material) {
+            material.dispose();
+            if (material.map) material.map.dispose();
+            if (material.lightMap) material.lightMap.dispose();
+            if (material.bumpMap) material.bumpMap.dispose();
+            if (material.normalMap) material.normalMap.dispose();
+            if (material.specularMap) material.specularMap.dispose();
+            if (material.envMap) material.envMap.dispose();
+        }
+
+        function showHint() {
+            if (!currentExperiment) return;
+            const hint = currentExperiment.hints[Math.floor(Math.random() * currentExperiment.hints.length)];
+            showToast('💡 ' + hint, 'success');
+        }
+
+        function logObservation(msg) {
+            const container = document.getElementById('log-container');
+            const item = document.createElement('div');
+            item.className = 'log-item';
+            item.innerText = msg;
+            container.appendChild(item);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function showToast(msg, type) {
+            const toast = document.getElementById('toast');
+            toast.innerText = msg;
+            toast.className = `toast ${type} visible`;
+            
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.remove('visible');
+            }, 2500);
+        }
+
+        function onWindowResize() {
+            if (!camera || !renderer) return;
+            const container = document.getElementById('canvas-container');
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+        }
+
+        function animate() {
+            reqId = requestAnimationFrame(animate);
+            const time = clock.getElapsedTime();
+            
+            if (objectsMap['heart']) {
+                const scale = 1 + Math.sin(time * 6) * 0.15;
+                objectsMap['heart'].scale.set(scale, scale, scale);
+            }
+            if (objectsMap['lungs']) {
+                const scale = 1 + Math.sin(time * 2.5) * 0.15;
+                objectsMap['lungs'].scale.set(scale, scale, scale);
+            }
+            if (objectsMap['brain']) {
+                objectsMap['brain'].rotation.y = time * 0.5;
+            }
+            if (objectsMap['stomach']) {
+                objectsMap['stomach'].rotation.y = time * 1.5;
+            }
+            if (objectsMap['eyes']) {
+                const blink = Math.sin(time * 4) > 0.95 ? 0.1 : 1;
+                objectsMap['eyes'].scale.y = blink;
+            }
+            if (objectsMap['nose']) {
+                objectsMap['nose'].rotation.z = Math.sin(time * 5) * 0.15;
+            }
+            if (objectsMap['tongue']) {
+                objectsMap['tongue'].rotation.z = Math.sin(time * 6) * 0.1;
+            }
+            if (objectsMap['ears']) {
+                objectsMap['ears'].children[0].rotation.y = -Math.PI/2 + Math.sin(time * 4) * 0.15;
+                objectsMap['ears'].children[1].rotation.y = Math.PI/2 - Math.sin(time * 4) * 0.15;
+            }
+            
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            initDashboard();
+            
+            document.getElementById('btn-next').addEventListener('click', () => {
+                if (!currentExperiment) return;
+                const step = currentExperiment.steps[currentStepIdx];
+                if (step.allowNext) {
+                    logObservation(`Observed the ${currentExperiment.title.toLowerCase()}.`);
+                    nextStep();
+                }
+            });
+            
+            document.getElementById('btn-hint').addEventListener('click', showHint);
+            document.getElementById('btn-exit').addEventListener('click', exitToDashboard);
+            document.getElementById('btn-return').addEventListener('click', exitToDashboard);
+        });
+    </script>
+</body>
+</html>
